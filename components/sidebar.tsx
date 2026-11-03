@@ -44,6 +44,7 @@ const STATUS_LABEL: Record<string, string> = {
   pending_kyb: "Pending verification",
   active: "Active",
   suspended: "Suspended",
+  unavailable: "Engine unreachable",
 };
 
 function isActive(pathname: string, href: string) {
