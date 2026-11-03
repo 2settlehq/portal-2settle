@@ -31,8 +31,8 @@ export function VolumeCard() {
       <div className="banner bad">
         <span>1 payout failed and 1 webhook could not be delivered.</span>
         <span className="row">
-          <Link href="/settlements">View payout</Link>
-          <Link href="/webhooks">View delivery</Link>
+          <Link href="/settlements?id=st_a93f07c6">View payout</Link>
+          <Link href="/webhooks?id=d3">View delivery</Link>
         </span>
       </div>
 

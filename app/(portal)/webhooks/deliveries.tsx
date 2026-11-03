@@ -22,16 +22,16 @@ type Delivery = {
 };
 
 // Demo data.
-const URL = "acme.example/hooks/payments";
+const ENDPOINT = "acme.example/hooks/payments";
 const MAIL = "ops@acme.example";
 const FINE = "Delivered. Nothing for you to do.";
 
 const DELIVERIES: Delivery[] = [
-  { id: "d1", event: "settlement.completed", channel: "Webhook", status: "Delivered", group: "ok", tone: "ok", attempts: 1, when: "2 min ago", dest: URL, next: "—", error: "None", note: FINE },
-  { id: "d2", event: "session.deposit_confirmed", channel: "Webhook", status: "Retrying", group: "retry", tone: "warn", attempts: 2, when: "11 min ago", dest: URL, next: "In 4 min", error: "HTTP 503 from your endpoint", note: "We will try again automatically." },
-  { id: "d3", event: "settlement.failed", channel: "Webhook", status: "Failed", group: "fail", tone: "bad", attempts: 8, when: "1 hr ago", dest: URL, next: "None", error: "HTTP 500 from your endpoint", note: "We stopped retrying. Fix your endpoint, then check the payout on Settlements for its current state." },
+  { id: "d1", event: "settlement.completed", channel: "Webhook", status: "Delivered", group: "ok", tone: "ok", attempts: 1, when: "2 min ago", dest: ENDPOINT, next: "—", error: "None", note: FINE },
+  { id: "d2", event: "session.deposit_confirmed", channel: "Webhook", status: "Retrying", group: "retry", tone: "warn", attempts: 2, when: "11 min ago", dest: ENDPOINT, next: "In 4 min", error: "HTTP 503 from your endpoint", note: "We will try again automatically." },
+  { id: "d3", event: "settlement.failed", channel: "Webhook", status: "Failed", group: "fail", tone: "bad", attempts: 8, when: "1 hr ago", dest: ENDPOINT, next: "None", error: "HTTP 500 from your endpoint", note: "We stopped retrying. Fix your endpoint, then check the payout on Settlements for its current state." },
   { id: "d4", event: "settlement.failed", channel: "Email", status: "Delivered", group: "ok", tone: "ok", attempts: 1, when: "1 hr ago", dest: MAIL, next: "—", error: "None", note: FINE },
-  { id: "d5", event: "session.created", channel: "Webhook", status: "Delivered", group: "ok", tone: "ok", attempts: 1, when: "3 hr ago", dest: URL, next: "—", error: "None", note: FINE },
+  { id: "d5", event: "session.created", channel: "Webhook", status: "Delivered", group: "ok", tone: "ok", attempts: 1, when: "3 hr ago", dest: ENDPOINT, next: "—", error: "None", note: FINE },
 ];
 
 const TABS: { id: Group | "all"; label: string }[] = [
