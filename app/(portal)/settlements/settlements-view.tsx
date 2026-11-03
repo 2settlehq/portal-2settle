@@ -3,19 +3,44 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { getPayment } from "@/lib/payments";
-import { DEFAULT_SETTLEMENT, SETTLEMENTS } from "@/lib/settlements";
+import type { Tone } from "@/lib/format";
 
-export function SettlementsFromUrl() {
+export type SettlementRow = {
+  id: string;
+  shortId: string;
+  paymentId: string;
+  paymentShortId: string;
+  label: string;
+  tone: Tone;
+  note: string;
+  failed: boolean;
+  crypto: string;
+  fiat: string;
+  fee: string;
+  payable: string;
+  attempts: number;
+  when: string;
+};
+
+/** `?id=` preselects a settlement (used by the overview alert and payment detail). */
+export function SettlementsView({ rows }: { rows: SettlementRow[] }) {
   const requested = useSearchParams().get("id");
-  const initial = SETTLEMENTS.some((s) => s.id === requested) ? requested! : DEFAULT_SETTLEMENT;
-  // Remount when the URL points at a different settlement.
-  return <SettlementsView key={initial} initial={initial} />;
+  const initial = rows.find((r) => r.id === requested)?.id ?? rows.find((r) => r.failed)?.id ?? rows[0]?.id ?? null;
+  return <Settlements key={initial ?? "none"} rows={rows} initial={initial} />;
 }
 
-export function SettlementsView({ initial = DEFAULT_SETTLEMENT }: { initial?: string }) {
+function Settlements({ rows, initial }: { rows: SettlementRow[]; initial: string | null }) {
   const [selected, setSelected] = useState(initial);
-  const cur = SETTLEMENTS.find((s) => s.id === selected) ?? SETTLEMENTS[0];
+  const cur = rows.find((s) => s.id === selected) ?? null;
+
+  if (rows.length === 0) {
+    return (
+      <div className="card" style={{ textAlign: "center", padding: "48px 20px" }}>
+        <p style={{ fontWeight: 500 }}>No settlements yet</p>
+        <p className="sub">A settlement starts once a payment&apos;s deposit is confirmed.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="split">
@@ -31,15 +56,15 @@ export function SettlementsView({ initial = DEFAULT_SETTLEMENT }: { initial?: st
             </tr>
           </thead>
           <tbody>
-            {SETTLEMENTS.map((s) => (
-              <tr key={s.id} className={s.id === cur.id ? "sel" : ""}>
+            {rows.map((s) => (
+              <tr key={s.id} className={s.id === cur?.id ? "sel" : ""}>
                 <td className="mono">
-                  <button className="linkbtn" type="button" aria-pressed={s.id === cur.id} onClick={() => setSelected(s.id)}>
-                    {s.id}
+                  <button className="linkbtn" type="button" title={s.id} aria-pressed={s.id === cur?.id} onClick={() => setSelected(s.id)}>
+                    {s.shortId}
                   </button>
                 </td>
                 <td>
-                  <span className={`badge ${s.tone}`}>{s.status}</span>
+                  <span className={`badge ${s.tone}`}>{s.label}</span>
                 </td>
                 <td className="r num" data-l="Fiat value">{s.fiat}</td>
                 <td className="r num" data-l="Payable">{s.payable}</td>
@@ -50,29 +75,27 @@ export function SettlementsView({ initial = DEFAULT_SETTLEMENT }: { initial?: st
         </table>
       </div>
 
-      <aside className="card" aria-label="Settlement details" aria-live="polite">
-        <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
-          <span className="mono">{cur.id}</span>
-          <span className={`badge ${cur.tone}`}>{cur.status}</span>
-        </div>
-        <div className="dl"><span>Crypto</span><span className="num">{cur.crypto}</span></div>
-        <div className="dl"><span>Fiat value</span><span className="num">{cur.fiat}</span></div>
-        <div className="dl"><span>Fee</span><span className="num">{cur.fee}</span></div>
-        <div className="dl"><span>Payable</span><span className="num">{cur.payable}</span></div>
-        <div className="dl"><span>Attempts</span><span className="num">{cur.attempts}</span></div>
-        <div className="dl">
-          <span>Payment</span>
-          {getPayment(cur.paymentId) ? (
-            <Link className="mono" href={`/payments/${cur.paymentId}`}>{cur.paymentId}</Link>
-          ) : (
-            <span className="mono">{cur.paymentId}</span>
+      {cur && (
+        <aside className="card" aria-label="Settlement details" aria-live="polite">
+          <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+            <span className="mono" title={cur.id}>{cur.shortId}</span>
+            <span className={`badge ${cur.tone}`}>{cur.label}</span>
+          </div>
+          <div className="dl"><span>Crypto</span><span className="num">{cur.crypto}</span></div>
+          <div className="dl"><span>Fiat value</span><span className="num">{cur.fiat}</span></div>
+          <div className="dl"><span>Fee</span><span className="num">{cur.fee}</span></div>
+          <div className="dl"><span>Payable</span><span className="num">{cur.payable}</span></div>
+          <div className="dl"><span>Attempts</span><span className="num">{cur.attempts}</span></div>
+          <div className="dl">
+            <span>Payment</span>
+            <Link className="mono" href={`/payments/${cur.paymentId}`} title={cur.paymentId}>{cur.paymentShortId}</Link>
+          </div>
+          <p className="sub" style={{ marginTop: 12, fontSize: 13 }}>{cur.note}</p>
+          {cur.failed && (
+            <a className="btn" style={{ marginTop: 12, width: "100%" }} href="#support">Contact support</a>
           )}
-        </div>
-        <p className="sub" style={{ marginTop: 12, fontSize: 13 }}>{cur.note}</p>
-        {cur.status === "Failed" && (
-          <a className="btn" style={{ marginTop: 12, width: "100%" }} href="#support">Contact support</a>
-        )}
-      </aside>
+        </aside>
+      )}
     </div>
   );
 }
