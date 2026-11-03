@@ -1,12 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useActionState, useState } from "react";
+import { type KybState, submitKyb } from "@/lib/actions/kyb";
+
+const IDLE: KybState = { status: "idle" };
 
 export function VerificationFlow() {
-  const [submitted, setSubmitted] = useState(false);
+  const [state, action, pending] = useActionState(submitKyb, IDLE);
+  const [editing, setEditing] = useState<KybState | null>(null);
+  const result = state !== editing && (state.status === "hold" || state.status === "rejected" || state.status === "approved") ? state : null;
 
-  if (submitted) {
+  if (result) {
+    const approved = result.status === "approved";
+    const rejected = result.status === "rejected";
     return (
       <div className="stack" style={{ gap: 24 }}>
         <div className="head">
@@ -14,7 +21,7 @@ export function VerificationFlow() {
             <h1>Business verification</h1>
             <p className="sub">Submitted for NGN.</p>
           </div>
-          <span className="badge warn">Under review</span>
+          <span className={`badge ${approved ? "ok" : rejected ? "bad" : "warn"}`}>{approved ? "Approved" : rejected ? "Not approved" : "Under review"}</span>
         </div>
         <section className="card" aria-label="Review progress">
           <div className="step">
@@ -25,14 +32,20 @@ export function VerificationFlow() {
             </div>
           </div>
           <div className="step">
-            <span className="tick now">2</span>
+            <span className={`tick ${approved ? "ok" : "now"}`} aria-hidden="true">{approved ? "✓" : "2"}</span>
             <div>
-              <h2>Under review</h2>
-              <p className="sub">Your status updates here when the review finishes.</p>
+              <h2>{rejected ? "Not approved" : "Review"}</h2>
+              <p className="sub">
+                {approved
+                  ? "Approved straight away."
+                  : rejected
+                    ? (result.reason ?? "We could not approve these details. Check them and submit again, or contact support.")
+                    : "Your status updates here when the review finishes."}
+              </p>
             </div>
           </div>
           <div className="step">
-            <span className="tick">3</span>
+            <span className={`tick${approved ? " ok" : ""}`} aria-hidden="true">{approved ? "✓" : "3"}</span>
             <div>
               <h2>Active</h2>
               <p className="sub">API keys and corridors unlock.</p>
@@ -40,8 +53,16 @@ export function VerificationFlow() {
           </div>
         </section>
         <div className="row">
-          <Link className="btn pri" href="/overview">See the active dashboard</Link>
-          <button className="btn" type="button" onClick={() => setSubmitted(false)}>Back to form</button>
+          {approved ? (
+            <Link className="btn pri" href="/overview">Go to your dashboard</Link>
+          ) : (
+            <Link className="btn pri" href="/onboarding">Back to setup</Link>
+          )}
+          {!approved && (
+            <button className="btn" type="button" onClick={() => setEditing(state)}>
+              {rejected ? "Fix and resubmit" : "Back to form"}
+            </button>
+          )}
         </div>
       </div>
     );
@@ -54,15 +75,7 @@ export function VerificationFlow() {
         <p className="sub">We review this before your business can go live. Fields depend on the currency you settle in.</p>
       </div>
       <div className="split">
-        <form
-          className="stack"
-          style={{ gap: 16 }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            setSubmitted(true);
-            window.scrollTo({ top: 0 });
-          }}
-        >
+        <form className="stack" style={{ gap: 16 }} action={action}>
           <section className="card stack">
             <h2>Settlement currency</h2>
             <label className="row" style={{ gap: 8 }}>
@@ -75,27 +88,27 @@ export function VerificationFlow() {
             <div className="grid2">
               <label className="field">
                 CAC registration number
-                <input className="input" name="cac" placeholder="RC 1234567" />
+                <input className="input" name="cac_registration_number" placeholder="RC 1234567" required />
               </label>
               <label className="field">
                 Tax ID (TIN)
-                <input className="input" name="tin" placeholder="12345678-0001" />
+                <input className="input" name="tin" placeholder="12345678-0001" required />
               </label>
             </div>
             <label className="field">
               Proof of business address
-              <input className="input" name="address" placeholder="Reference to your utility bill or tenancy agreement" />
+              <input className="input" name="proof_of_business_address" placeholder="Reference to your utility bill or tenancy agreement" required />
             </label>
             <label className="field">
               What does your business do?
-              <textarea className="input" name="about" placeholder="Describe your product and customers" />
+              <textarea className="input" name="business_description" placeholder="Describe your product and customers" required />
             </label>
             <label className="field">
               Expected transaction volume
-              <select className="input" name="volume" defaultValue="lt10">
-                <option value="lt10">Under ₦10M per month</option>
-                <option value="10to100">₦10M to ₦100M per month</option>
-                <option value="gt100">Over ₦100M per month</option>
+              <select className="input" name="expected_transaction_volume" defaultValue="Under ₦10M per month">
+                <option>Under ₦10M per month</option>
+                <option>₦10M to ₦100M per month</option>
+                <option>Over ₦100M per month</option>
               </select>
             </label>
           </section>
@@ -105,27 +118,30 @@ export function VerificationFlow() {
             <div className="grid2">
               <label className="field">
                 Full name
-                <input className="input" name="director" placeholder="As on BVN record" autoComplete="name" />
+                <input className="input" name="director_name" placeholder="As on BVN record" autoComplete="name" required />
               </label>
               <label className="field">
                 BVN
                 <input
                   className="input"
                   type="password"
-                  name="bvn"
+                  name="director_bvn"
                   placeholder="11 digits"
                   inputMode="numeric"
                   pattern="\d{11}"
                   title="11 digits"
                   autoComplete="off"
+                  required
                 />
                 <span className="hint">Used only for identity checks</span>
               </label>
             </div>
           </section>
 
+          {state.status === "error" && <p className="banner bad" role="alert">{state.message}</p>}
+
           <div className="row">
-            <button className="btn pri" type="submit">Submit for review</button>
+            <button className="btn pri" type="submit" disabled={pending}>{pending ? "Submitting…" : "Submit for review"}</button>
             <Link className="btn" href="/onboarding">Back</Link>
           </div>
         </form>

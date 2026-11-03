@@ -1,17 +1,39 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { CardSkeleton } from "@/components/skeleton";
 import { isEnvConfigured } from "@/lib/engine/config";
+import { getMe } from "@/lib/engine/queries";
 import { OpenSandboxButton } from "./open-sandbox-button";
 
 export const metadata: Metadata = { title: "Welcome" };
 
 export default function OnboardingPage() {
   return (
+    <Suspense fallback={<CardSkeleton height={360} />}>
+      <Onboarding />
+    </Suspense>
+  );
+}
+
+async function Onboarding() {
+  const me = await getMe();
+  if (me.status === "active") redirect("/overview");
+  const hasWebhook = Boolean(me.webhook_url);
+
+  return (
     <>
       <div>
-        <h1>Welcome, Acme Finance</h1>
+        <h1>Welcome, {me.name}</h1>
         <p className="sub">Four steps to your first live payment.</p>
       </div>
+
+      {me.status === "suspended" && (
+        <div className="banner bad" role="alert">
+          <span>This account is suspended. Contact support to restore access.</span>
+        </div>
+      )}
 
       <div className="split">
         <section className="card" aria-label="Setup steps">
@@ -24,12 +46,14 @@ export default function OnboardingPage() {
             <Link className="btn pri" href="/verification">Start</Link>
           </div>
           <div className="step">
-            <span className="tick">2</span>
+            <span className={`tick${hasWebhook ? " ok" : ""}`} aria-label={hasWebhook ? "Done" : undefined}>{hasWebhook ? "✓" : "2"}</span>
             <div style={{ flex: 1 }}>
               <h2>Add a webhook</h2>
-              <p className="sub">Get payment and payout updates in your app. You can do this now.</p>
+              <p className="sub">
+                {hasWebhook ? <>Sending updates to <span className="mono">{me.webhook_url}</span>.</> : "Get payment and payout updates in your app. You can do this now."}
+              </p>
             </div>
-            <Link className="btn" href="/webhooks">Add</Link>
+            <Link className="btn" href="/webhooks">{hasWebhook ? "Edit" : "Add"}</Link>
           </div>
           <div className="step">
             <span className="tick">3</span>
