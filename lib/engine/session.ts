@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { type Env, parseEnv } from "./config";
 import { ENV_COOKIE, LOGIN_ENV_COOKIE, SESSION_MAX_AGE, tokenCookie } from "./cookies";
 
@@ -55,4 +56,13 @@ export async function rememberLoginEnv(env: Env) {
 export async function loginEnv(): Promise<Env | null> {
   const v = (await cookies()).get(LOGIN_ENV_COOKIE)?.value;
   return v ? parseEnv(v) : null;
+}
+
+/**
+ * The request's time, for relative timestamps ("2 min ago"). Marks the
+ * caller as request-time so it is never baked into a prerender.
+ */
+export async function requestTime() {
+  await connection();
+  return Date.now();
 }

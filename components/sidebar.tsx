@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useTransition } from "react";
+import { Suspense, useState, useTransition } from "react";
 import { signOut, switchEnvironment } from "@/lib/actions/auth";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
@@ -70,13 +70,11 @@ export function Sidebar({
   env: "live" | "sandbox";
   sandboxAvailable: boolean;
 }) {
-  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [switching, startSwitch] = useTransition();
 
   const active = tenant?.status === "active";
   const overviewHref = tenant && !active ? "/onboarding" : "/overview";
-  const overviewOn = isActive(pathname, "/onboarding") || isActive(pathname, "/overview");
   const close = () => setOpen(false);
 
   function pick(next: "live" | "sandbox") {
@@ -120,26 +118,10 @@ export function Sidebar({
         </button>
       </div>
 
-      <div className="nav">
-        <Link className={overviewOn ? "on" : ""} href={overviewHref} onClick={close} aria-current={overviewOn ? "page" : undefined}>
-          <NavIcon d={OVERVIEW_ICON} />
-          Overview
-        </Link>
-        {SECTIONS.map((section) => (
-          <div key={section.label} style={{ display: "contents" }}>
-            <div className="lab">{section.label}</div>
-            {section.items.map((item) => {
-              const on = isActive(pathname, item.href);
-              return (
-                <Link key={item.href} className={on ? "on" : ""} href={item.href} onClick={close} aria-current={on ? "page" : undefined}>
-                  <NavIcon d={item.icon} />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
-      </div>
+      {/* The URL can be request-time data (e.g. /payments/[id]), so active-link state streams in. */}
+      <Suspense fallback={<Nav pathname={null} overviewHref={overviewHref} onNavigate={close} />}>
+        <NavFromPath overviewHref={overviewHref} onNavigate={close} />
+      </Suspense>
 
       <div className="foot">
         <ThemeToggle />
@@ -148,5 +130,38 @@ export function Sidebar({
         </form>
       </div>
     </nav>
+  );
+}
+
+type NavProps = { overviewHref: string; onNavigate: () => void };
+
+function NavFromPath(props: NavProps) {
+  return <Nav pathname={usePathname()} {...props} />;
+}
+
+function Nav({ pathname, overviewHref, onNavigate }: NavProps & { pathname: string | null }) {
+  const on = (href: string) => pathname !== null && isActive(pathname, href);
+  const overviewOn = on("/onboarding") || on("/overview");
+  return (
+    <div className="nav">
+      <Link className={overviewOn ? "on" : ""} href={overviewHref} onClick={onNavigate} aria-current={overviewOn ? "page" : undefined}>
+        <NavIcon d={OVERVIEW_ICON} />
+        Overview
+      </Link>
+      {SECTIONS.map((section) => (
+        <div key={section.label} style={{ display: "contents" }}>
+          <div className="lab">{section.label}</div>
+          {section.items.map((item) => {
+            const current = on(item.href);
+            return (
+              <Link key={item.href} className={current ? "on" : ""} href={item.href} onClick={onNavigate} aria-current={current ? "page" : undefined}>
+                <NavIcon d={item.icon} />
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
+    </div>
   );
 }

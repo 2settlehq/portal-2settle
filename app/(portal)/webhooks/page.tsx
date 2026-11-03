@@ -1,3 +1,4 @@
+import { requestTime } from "@/lib/engine/session";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CardSkeleton, TableSkeleton } from "@/components/skeleton";
@@ -59,7 +60,7 @@ async function Endpoint() {
 
 async function DeliveryLog() {
   const deliveries = await listDeliveries();
-  const now = Date.now();
+  const now = await requestTime();
   const rows: DeliveryRow[] = deliveries.map((d) => {
     const st = deliveryStatus(d.status, d.attempt_count);
     return {

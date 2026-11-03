@@ -1,3 +1,4 @@
+import { requestTime } from "@/lib/engine/session";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { toPaymentRow } from "@/components/payments-table";
@@ -26,6 +27,6 @@ export default function PaymentsPage() {
 
 async function Payments() {
   const sessions = await listSessions();
-  const now = Date.now();
+  const now = await requestTime();
   return <PaymentsList rows={sessions.map((s) => toPaymentRow(s, now))} now={now} />;
 }

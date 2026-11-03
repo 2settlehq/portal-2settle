@@ -1,3 +1,4 @@
+import { requestTime } from "@/lib/engine/session";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -38,7 +39,7 @@ async function Overview() {
   if (me.status !== "active") redirect("/onboarding");
 
   const [sessions, settlements, deliveries] = await Promise.all([listSessions(), listSettlements(), listDeliveries()]);
-  const now = Date.now();
+  const now = await requestTime();
   const data = buildOverview(sessions, settlements, now);
   let balance: { amount: number; currency: string } | null = null;
   try {

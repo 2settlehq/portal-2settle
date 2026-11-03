@@ -1,3 +1,4 @@
+import { requestTime } from "@/lib/engine/session";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { TableSkeleton } from "@/components/skeleton";
@@ -23,7 +24,7 @@ export default function SettlementsPage() {
 
 async function Settlements() {
   const settlements = await listSettlements();
-  const now = Date.now();
+  const now = await requestTime();
   const rows: SettlementRow[] = settlements.map((s) => {
     const st = settlementStatus(s.status);
     const fee = Number(s.fiat_value) - Number(s.tenant_payable_amount);
