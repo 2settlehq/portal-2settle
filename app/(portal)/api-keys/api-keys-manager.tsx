@@ -1,45 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useState, useTransition } from "react";
 import { CopyButton } from "@/components/copy-button";
+import { createApiKey, revokeApiKey } from "@/lib/actions/developer";
 
-type ApiKey = { token: string; active: boolean; created: string; revoked: string | null };
+export type KeyRow = { id: string; token: string; active: boolean; created: string; revoked: string | null };
 
-// Demo data.
-const INITIAL_KEYS: ApiKey[] = [
-  { token: "pk_a1b2…e5f6", active: true, created: "Oct 28, 2026", revoked: null },
-  { token: "pk_77c3…09ad", active: true, created: "Sep 14, 2026", revoked: null },
-  { token: "pk_d40e…3b18", active: false, created: "Sep 1, 2026", revoked: "Sep 14, 2026" },
-];
-
-function hex(bytes: number) {
-  const buf = new Uint8Array(bytes);
-  crypto.getRandomValues(buf);
-  return Array.from(buf, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function today() {
-  return new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
-
-export function ApiKeysManager() {
-  const [keys, setKeys] = useState(INITIAL_KEYS);
-  const [fresh, setFresh] = useState<{ key: string; secret: string } | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
+export function ApiKeysManager({ rows, verified }: { rows: KeyRow[]; verified: boolean }) {
+  const [fresh, setFresh] = useState<{ apiKey: string; secret: string } | null>(null);
+  const [confirming, setConfirming] = useState<KeyRow | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [creating, startCreate] = useTransition();
+  const [revoking, startRevoke] = useTransition();
 
   function create() {
-    // Demo values only. Real keys are issued by the 2settle API.
-    const id = hex(12);
-    const key = `pk_demo_${id}`;
-    setFresh({ key, secret: `demo_secret_${hex(16)}` });
+    setError(null);
     setConfirming(null);
-    setKeys((ks) => [{ token: `pk_${id.slice(0, 4)}…${id.slice(-4)}`, active: true, created: today(), revoked: null }, ...ks]);
+    startCreate(async () => {
+      const res = await createApiKey();
+      if (res.ok) setFresh({ apiKey: res.apiKey, secret: res.secret });
+      else setError(res.message);
+    });
   }
 
   function revoke() {
+    if (!confirming) return;
     const target = confirming;
-    setConfirming(null);
-    setKeys((ks) => ks.map((k) => (k.token === target ? { ...k, active: false, revoked: today() } : k)));
+    setError(null);
+    startRevoke(async () => {
+      const res = await revokeApiKey(target.id);
+      if (!res.ok) setError(res.message);
+      setConfirming(null);
+    });
   }
 
   return (
@@ -49,8 +42,21 @@ export function ApiKeysManager() {
           <h1>API keys</h1>
           <p className="sub">Each key has a secret your backend uses to sign requests.</p>
         </div>
-        <button className="btn pri" type="button" onClick={create}>Create API key</button>
+        <button className="btn pri" type="button" onClick={create} disabled={creating || !verified} title={verified ? undefined : "Verify your business first"}>
+          {creating ? "Creating…" : "Create API key"}
+        </button>
       </div>
+
+      {!verified && (
+        <div className="banner info" role="status">
+          <span>API keys unlock once your business is verified.</span>
+          <Link href="/verification">Verify your business</Link>
+        </div>
+      )}
+
+      {error && (
+        <p className="banner bad" role="alert">{error}</p>
+      )}
 
       {fresh && (
         <section className="card stack" aria-live="polite">
@@ -59,8 +65,8 @@ export function ApiKeysManager() {
           <div className="field">
             API key
             <span className="secret">
-              <span className="mono">{fresh.key}</span>
-              <CopyButton value={fresh.key} />
+              <span className="mono">{fresh.apiKey}</span>
+              <CopyButton value={fresh.apiKey} />
             </span>
           </div>
           <div className="field">
@@ -79,11 +85,11 @@ export function ApiKeysManager() {
       {confirming && (
         <section className="banner bad" role="alertdialog" aria-label="Confirm revoke">
           <span>
-            Revoke <span className="mono">{confirming}</span>? Requests signed with this key will start failing at once. This cannot be undone.
+            Revoke <span className="mono">{confirming.token}</span>? Requests signed with this key will start failing at once. This cannot be undone.
           </span>
           <span className="row">
-            <button className="btn" type="button" onClick={() => setConfirming(null)}>Cancel</button>
-            <button className="btn danger" type="button" onClick={revoke}>Revoke key</button>
+            <button className="btn" type="button" onClick={() => setConfirming(null)} disabled={revoking}>Cancel</button>
+            <button className="btn danger" type="button" onClick={revoke} disabled={revoking}>{revoking ? "Revoking…" : "Revoke key"}</button>
           </span>
         </section>
       )}
@@ -100,21 +106,27 @@ export function ApiKeysManager() {
             </tr>
           </thead>
           <tbody>
-            {keys.map((k) => (
-              <tr key={k.token}>
-                <td className="mono">{k.token}</td>
-                <td>
-                  <span className={`badge ${k.active ? "ok" : ""}`}>{k.active ? "Active" : "Revoked"}</span>
-                </td>
-                <td className="sub" data-l="Created">{k.created}</td>
-                <td className="sub" data-l="Revoked">{k.revoked ?? "—"}</td>
-                <td className="r">
-                  {k.active && (
-                    <button className="btn danger sm" type="button" onClick={() => setConfirming(k.token)}>Revoke</button>
-                  )}
-                </td>
+            {rows.length === 0 ? (
+              <tr>
+                <td className="empty" colSpan={5}>No API keys yet.</td>
               </tr>
-            ))}
+            ) : (
+              rows.map((k) => (
+                <tr key={k.id}>
+                  <td className="mono">{k.token}</td>
+                  <td>
+                    <span className={`badge ${k.active ? "ok" : ""}`}>{k.active ? "Active" : "Revoked"}</span>
+                  </td>
+                  <td className="sub" data-l="Created">{k.created}</td>
+                  <td className="sub" data-l="Revoked">{k.revoked ?? "—"}</td>
+                  <td className="r">
+                    {k.active && (
+                      <button className="btn danger sm" type="button" onClick={() => setConfirming(k)}>Revoke</button>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
