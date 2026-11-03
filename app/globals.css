@@ -189,6 +189,8 @@ textarea.input { min-height: 88px; padding: 10px 12px; resize: vertical; }
 .node { position: relative; z-index: 1; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--raise); border: 1px solid var(--line); color: var(--fg2); }
 .node.ok { color: var(--ok); background: var(--ok-bg); }
 .node.bad { color: var(--bad); background: var(--bad-bg); }
+.node.now { color: var(--info); background: var(--info-bg); }
+.node.todo { background: var(--bg); border-style: dashed; }
 
 .banner { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 16px; border-radius: 10px; }
 .banner.warn { background: var(--warn-bg); color: var(--warn); }
