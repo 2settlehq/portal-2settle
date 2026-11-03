@@ -1,30 +1,45 @@
 "use client";
 
 import { useState } from "react";
-import { PaymentsTable } from "@/components/payments-table";
-import { PAYMENTS, STAGE_TABS, STATUS_STAGE, TOTAL_PAYMENTS, type PaymentStage } from "@/lib/payments";
+import { type PaymentRow, PaymentsTable } from "@/components/payments-table";
+import { STAGE_TABS, type Stage } from "@/lib/engine/display";
 
-export function PaymentsList() {
-  const [stage, setStage] = useState<PaymentStage | "all">("all");
+const PAGE_SIZE = 20;
+const DAY_MS = 86_400_000;
+
+export function PaymentsList({ rows, now }: { rows: PaymentRow[]; now: number }) {
+  const [stage, setStage] = useState<Stage | "all">("all");
   const [query, setQuery] = useState("");
+  const [days, setDays] = useState<"15" | "30" | "all">("all");
+  const [currency, setCurrency] = useState("all");
+  const [page, setPage] = useState(0);
 
+  const currencies = [...new Set(rows.map((r) => r.currency))].sort();
   const q = query.trim().toLowerCase();
-  const rows = PAYMENTS.filter(
-    (p) => (stage === "all" || STATUS_STAGE[p.status] === stage) && (!q || p.fullId.includes(q)),
+  const since = days === "all" ? -Infinity : now - Number(days) * DAY_MS;
+
+  const matching = rows.filter(
+    (p) =>
+      (stage === "all" || p.stage === stage) &&
+      (!q || p.id.toLowerCase().includes(q)) &&
+      p.createdAt >= since &&
+      (currency === "all" || p.currency === currency),
   );
-  const filtered = stage !== "all" || q !== "";
+  const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
+  const current = Math.min(page, pages - 1);
+  const shown = matching.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
+
+  // Any filter change goes back to the first page.
+  const filter = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    setPage(0);
+  };
 
   return (
     <>
       <div className="tabs" role="group" aria-label="Filter by stage">
         {STAGE_TABS.map((t) => (
-          <button
-            key={t.id}
-            className={`tab${t.id === stage ? " on" : ""}`}
-            type="button"
-            aria-pressed={t.id === stage}
-            onClick={() => setStage(t.id)}
-          >
+          <button key={t.id} className={`tab${t.id === stage ? " on" : ""}`} type="button" aria-pressed={t.id === stage} onClick={() => filter(setStage)(t.id)}>
             {t.label}
           </button>
         ))}
@@ -33,17 +48,11 @@ export function PaymentsList() {
       <div className="row">
         <label className="field" style={{ flex: "1 1 280px" }}>
           <span className="hint">Search</span>
-          <input
-            className="input"
-            type="search"
-            placeholder="Search by payment ID"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <input className="input" type="search" placeholder="Search by payment ID" value={query} onChange={(e) => filter(setQuery)(e.target.value)} />
         </label>
         <label className="field" style={{ flex: "0 1 180px" }}>
           <span className="hint">Date</span>
-          <select className="input" defaultValue="15">
+          <select className="input" value={days} onChange={(e) => filter(setDays)(e.target.value as typeof days)}>
             <option value="15">Last 15 days</option>
             <option value="30">Last 30 days</option>
             <option value="all">All time</option>
@@ -51,22 +60,27 @@ export function PaymentsList() {
         </label>
         <label className="field" style={{ flex: "0 1 180px" }}>
           <span className="hint">Currency</span>
-          <select className="input" defaultValue="all">
+          <select className="input" value={currency} onChange={(e) => filter(setCurrency)(e.target.value)}>
             <option value="all">All currencies</option>
-            <option value="NGN">NGN</option>
+            {currencies.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
           </select>
         </label>
       </div>
 
-      <PaymentsTable rows={rows} empty={q ? `No payments match “${query.trim()}”.` : "No payments in this stage."} />
+      <PaymentsTable
+        rows={shown}
+        empty={rows.length === 0 ? "No payments yet. Payments appear here once your backend creates them with an API key." : q ? `No payments match “${query.trim()}”.` : "No payments match these filters."}
+      />
 
       <div className="row" style={{ justifyContent: "space-between" }}>
         <span className="sub" aria-live="polite">
-          {filtered ? `${rows.length} matching` : `Showing ${rows.length} of ${TOTAL_PAYMENTS}`}
+          {matching.length === 0 ? "No results" : `Showing ${current * PAGE_SIZE + 1}–${current * PAGE_SIZE + shown.length} of ${matching.length}`}
         </span>
         <span className="row">
-          <button className="btn" type="button" disabled>Previous</button>
-          <button className="btn" type="button" disabled title="More demo data is not available">Next</button>
+          <button className="btn" type="button" disabled={current === 0} onClick={() => setPage(current - 1)}>Previous</button>
+          <button className="btn" type="button" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Next</button>
         </span>
       </div>
     </>

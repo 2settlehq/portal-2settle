@@ -2,15 +2,29 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { PAYABLE_BALANCE_M, RANGES, type RangeId, volumeFor } from "@/lib/overview";
+import { moneyShort } from "@/lib/engine/display";
+import { type OverviewData, RANGE_IDS, type RangeId } from "@/lib/engine/overview";
 
-const RANGE_IDS: RangeId[] = [7, 14, 30];
+export function RangeTabs({ range, onChange }: { range: RangeId; onChange?: (r: RangeId) => void }) {
+  return (
+    <div className="tabs" role="group" aria-label="Date range">
+      {RANGE_IDS.map((r) => (
+        <button key={r} className={`tab${r === range ? " on" : ""}`} type="button" aria-pressed={r === range} onClick={() => onChange?.(r)}>
+          {r} days
+        </button>
+      ))}
+    </div>
+  );
+}
 
-export function VolumeCard() {
+export function VolumeCard({ data, balance }: { data: OverviewData; balance: { amount: number; currency: string } | null }) {
   const [range, setRange] = useState<RangeId>(14);
-  const { total, days, axis } = volumeFor(range);
-  const stats = RANGES[range];
-  const success = ((stats.payoutsOk / stats.payouts) * 100).toFixed(1);
+  const days = data.days.slice(-range);
+  const total = days.reduce((a, d) => a + d.value, 0);
+  const max = Math.max(...days.map((d) => d.value));
+  const stats = data.stats[range];
+  const mid = Math.floor((range - 1) / 2);
+  const axis = [days[0].label, days[mid].label, days[range - 1].label];
 
   return (
     <>
@@ -19,28 +33,14 @@ export function VolumeCard() {
           <h1>Overview</h1>
           <p className="sub">Your payments and payouts at a glance.</p>
         </div>
-        <div className="tabs" role="group" aria-label="Date range">
-          {RANGE_IDS.map((r) => (
-            <button key={r} className={`tab${r === range ? " on" : ""}`} type="button" aria-pressed={r === range} onClick={() => setRange(r)}>
-              {r} days
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="banner bad">
-        <span>1 payout failed and 1 webhook could not be delivered.</span>
-        <span className="row">
-          <Link href="/settlements?id=st_a93f07c6">View payout</Link>
-          <Link href="/webhooks?id=d3">View delivery</Link>
-        </span>
+        <RangeTabs range={range} onChange={setRange} />
       </div>
 
       <section className="card">
         <div className="kv">
           <div>
             <span className="lab">Settled volume</span>
-            <span className="big">₦{total.toFixed(2)}M</span>
+            <span className="big">{moneyShort(total, data.currency)}</span>
           </div>
           <div>
             <span className="lab">Payments</span>
@@ -48,34 +48,30 @@ export function VolumeCard() {
           </div>
           <div>
             <span className="lab">Settlement success</span>
-            <span className="big">{success}%</span>
+            <span className="big">{stats.payouts ? `${((stats.payoutsOk / stats.payouts) * 100).toFixed(1)}%` : "—"}</span>
             <span className="hint">
-              {stats.payoutsOk} of {stats.payouts} payouts
+              {stats.payouts ? `${stats.payoutsOk} of ${stats.payouts} payouts` : "No finished payouts yet"}
             </span>
           </div>
           <div>
             <span className="lab">Payable balance</span>
-            <span className="big">₦{PAYABLE_BALANCE_M.toFixed(2)}M</span>
+            <span className="big">{balance ? moneyShort(balance.amount, balance.currency) : "—"}</span>
             <Link href="/balance" style={{ fontSize: 12 }}>View balance</Link>
           </div>
         </div>
 
         <div style={{ marginTop: 24 }}>
-          <div className="lab" style={{ marginBottom: 12 }}>Settled volume per day (NGN)</div>
-          <div
-            className="bars"
-            role="img"
-            aria-label={`Bar chart of settled volume per day. Total ₦${total.toFixed(2)} million over ${range} days.`}
-          >
+          <div className="lab" style={{ marginBottom: 12 }}>Settled volume per day ({data.currency})</div>
+          <div className="bars" role="img" aria-label={`Bar chart of settled volume per day. Total ${moneyShort(total, data.currency)} over ${range} days.`}>
             {days.map((d) => (
-              <div key={d.label} className="bar" title={`${d.label}: ₦${d.value.toFixed(2)}M`}>
-                <i style={{ height: `${d.pct}%` }} />
+              <div key={d.key} className="bar" title={`${d.label}: ${moneyShort(d.value, data.currency)}`}>
+                <i style={{ height: max > 0 ? `${Math.max((d.value / max) * 100, d.value > 0 ? 2 : 0)}%` : 0 }} />
               </div>
             ))}
           </div>
           <div className="xaxis">
-            {axis.map((a) => (
-              <span key={a}>{a}</span>
+            {axis.map((a, i) => (
+              <span key={i}>{a}</span>
             ))}
           </div>
         </div>

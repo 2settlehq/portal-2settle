@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { toPaymentRow } from "@/components/payments-table";
+import { TableSkeleton } from "@/components/skeleton";
+import { listSessions } from "@/lib/engine/queries";
 import { PaymentsList } from "./payments-list";
 
 export const metadata: Metadata = { title: "Payments" };
@@ -13,7 +17,15 @@ export default function PaymentsPage() {
         </div>
         <a className="btn" href="#docs">Create with the API</a>
       </div>
-      <PaymentsList />
+      <Suspense fallback={<TableSkeleton rows={8} />}>
+        <Payments />
+      </Suspense>
     </>
   );
+}
+
+async function Payments() {
+  const sessions = await listSessions();
+  const now = Date.now();
+  return <PaymentsList rows={sessions.map((s) => toPaymentRow(s, now))} now={now} />;
 }

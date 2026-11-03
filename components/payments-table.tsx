@@ -1,8 +1,39 @@
 import Link from "next/link";
-import { naira } from "@/lib/format";
-import { type Payment, STATUS_TONE, route } from "@/lib/payments";
+import { type Tone } from "@/lib/format";
+import { ago, money, route, sessionStatus, shortId } from "@/lib/engine/display";
+import type { PaymentSession } from "@/lib/engine/types";
 
-export function PaymentsTable({ rows, empty = "No payments match." }: { rows: Payment[]; empty?: string }) {
+export type PaymentRow = {
+  id: string;
+  shortId: string;
+  label: string;
+  tone: Tone;
+  stage: string;
+  route: string;
+  amount: string;
+  when: string;
+  createdAt: number;
+  currency: string;
+};
+
+/** Flattens a session for display. `now` is the request time, so relative times are stable. */
+export function toPaymentRow(s: PaymentSession, now: number): PaymentRow {
+  const st = sessionStatus(s.status);
+  return {
+    id: s.id,
+    shortId: shortId(s.id),
+    label: st.label,
+    tone: st.tone,
+    stage: st.stage,
+    route: route(s),
+    amount: money(s.fiat_amount, s.fiat_currency),
+    when: ago(s.created_at, now),
+    createdAt: new Date(s.created_at).getTime(),
+    currency: s.fiat_currency,
+  };
+}
+
+export function PaymentsTable({ rows, empty = "No payments match." }: { rows: PaymentRow[]; empty?: string }) {
   return (
     <div className="tbox">
       <table>
@@ -24,14 +55,14 @@ export function PaymentsTable({ rows, empty = "No payments match." }: { rows: Pa
             rows.map((p) => (
               <tr key={p.id}>
                 <td className="mono">
-                  <Link href={`/payments/${p.id}`}>{p.id}</Link>
+                  <Link href={`/payments/${p.id}`} title={p.id}>{p.shortId}</Link>
                 </td>
                 <td>
-                  <span className={`badge ${STATUS_TONE[p.status]}`}>{p.status}</span>
+                  <span className={`badge ${p.tone}`}>{p.label}</span>
                 </td>
-                <td className="sub">{route(p)}</td>
-                <td className="r num">{naira(p.amount)}</td>
-                <td className="r sub">{p.createdAgo}</td>
+                <td className="sub">{p.route}</td>
+                <td className="r num">{p.amount}</td>
+                <td className="r sub">{p.when}</td>
               </tr>
             ))
           )}
