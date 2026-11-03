@@ -1,0 +1,58 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { type Env, parseEnv } from "./config";
+import { ENV_COOKIE, LOGIN_ENV_COOKIE, SESSION_MAX_AGE, tokenCookie } from "./cookies";
+
+const secure = process.env.NODE_ENV === "production";
+
+export async function currentEnv(): Promise<Env> {
+  return parseEnv((await cookies()).get(ENV_COOKIE)?.value);
+}
+
+export async function sessionToken(env: Env): Promise<string | null> {
+  return (await cookies()).get(tokenCookie(env))?.value ?? null;
+}
+
+/** Call only from Server Actions or Route Handlers. */
+export async function startSession(env: Env, token: string) {
+  const jar = await cookies();
+  jar.set(tokenCookie(env), token, {
+    httpOnly: true,
+    secure,
+    sameSite: "lax",
+    path: "/",
+    maxAge: SESSION_MAX_AGE,
+  });
+  await setEnvCookie(env);
+  jar.delete(LOGIN_ENV_COOKIE);
+}
+
+export async function endSession(env: Env) {
+  (await cookies()).delete(tokenCookie(env));
+}
+
+export async function setEnvCookie(env: Env) {
+  (await cookies()).set(ENV_COOKIE, env, {
+    httpOnly: true,
+    secure,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+}
+
+export async function rememberLoginEnv(env: Env) {
+  (await cookies()).set(LOGIN_ENV_COOKIE, env, {
+    httpOnly: true,
+    secure,
+    sameSite: "lax",
+    path: "/",
+    // A magic link lives for 15 minutes; leave some slack.
+    maxAge: 60 * 60,
+  });
+}
+
+export async function loginEnv(): Promise<Env | null> {
+  const v = (await cookies()).get(LOGIN_ENV_COOKIE)?.value;
+  return v ? parseEnv(v) : null;
+}
