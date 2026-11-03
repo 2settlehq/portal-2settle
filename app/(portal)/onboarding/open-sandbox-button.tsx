@@ -1,12 +1,20 @@
 "use client";
 
-import { usePortal } from "@/components/portal-context";
+import { useTransition } from "react";
+import { switchEnvironment } from "@/lib/actions/auth";
 
-export function OpenSandboxButton() {
-  const { env, setEnv } = usePortal();
+export function OpenSandboxButton({ available }: { available: boolean }) {
+  const [pending, start] = useTransition();
+  if (!available) {
+    return (
+      <button className="btn" type="button" disabled title="Sandbox is not available yet">
+        Sandbox coming soon
+      </button>
+    );
+  }
   return (
-    <button className="btn" type="button" onClick={() => setEnv("sandbox")} disabled={env === "sandbox"}>
-      {env === "sandbox" ? "You are in sandbox" : "Open sandbox"}
+    <button className="btn" type="button" disabled={pending} onClick={() => start(() => switchEnvironment("sandbox"))}>
+      {pending ? "Opening sandbox…" : "Open sandbox"}
     </button>
   );
 }

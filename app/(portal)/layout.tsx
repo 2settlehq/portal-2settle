@@ -1,18 +1,20 @@
-import { PortalProvider, SandboxBanner } from "@/components/portal-context";
-import { Sidebar } from "@/components/sidebar";
+import { Suspense } from "react";
+import { SandboxBanner, SidebarFallback, TenantSidebar } from "@/components/portal-shell";
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   return (
-    <PortalProvider>
-      <div className="app">
-        <Sidebar />
-        <main className="main">
-          <div className="wrap">
+    <div className="app">
+      <Suspense fallback={<SidebarFallback />}>
+        <TenantSidebar />
+      </Suspense>
+      <main className="main">
+        <div className="wrap">
+          <Suspense fallback={null}>
             <SandboxBanner />
-            {children}
-          </div>
-        </main>
-      </div>
-    </PortalProvider>
+          </Suspense>
+          {children}
+        </div>
+      </main>
+    </div>
   );
 }

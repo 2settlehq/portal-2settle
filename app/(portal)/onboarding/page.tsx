@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { isEnvConfigured } from "@/lib/engine/config";
 import { OpenSandboxButton } from "./open-sandbox-button";
 
 export const metadata: Metadata = { title: "Welcome" };
@@ -53,7 +54,7 @@ export default function OnboardingPage() {
           <p className="sub">
             Sandbox has its own account and simulated deposits and payouts. Test your whole integration before you are verified.
           </p>
-          <OpenSandboxButton />
+          <OpenSandboxButton available={isEnvConfigured("sandbox")} />
           <a href="#docs">Read the API docs</a>
         </aside>
       </div>

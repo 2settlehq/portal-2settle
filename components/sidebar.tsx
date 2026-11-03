@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { signOut, switchEnvironment } from "@/lib/actions/auth";
 import { Logo } from "./logo";
-import { usePortal } from "./portal-context";
 import { ThemeToggle } from "./theme-toggle";
 
 type NavItem = { href: string; label: string; icon: string };
@@ -40,8 +40,11 @@ const SECTIONS: { label: string; items: NavItem[] }[] = [
   },
 ];
 
-/** Screens that belong to a business that has not been verified yet. */
-const PENDING_ROUTES = ["/onboarding", "/verification"];
+const STATUS_LABEL: Record<string, string> = {
+  pending_kyb: "Pending verification",
+  active: "Active",
+  suspended: "Suspended",
+};
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(href + "/");
@@ -55,15 +58,31 @@ function NavIcon({ d }: { d: string }) {
   );
 }
 
-export function Sidebar() {
-  const pathname = usePathname();
-  const { env, setEnv } = usePortal();
-  const [open, setOpen] = useState(false);
+export type SidebarTenant = { name: string; status: string } | null;
 
-  const pending = PENDING_ROUTES.some((r) => isActive(pathname, r));
-  const overviewHref = pending ? "/onboarding" : "/overview";
+export function Sidebar({
+  tenant,
+  env,
+  sandboxAvailable,
+}: {
+  /** Null while the tenant is loading. */
+  tenant: SidebarTenant;
+  env: "live" | "sandbox";
+  sandboxAvailable: boolean;
+}) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const [switching, startSwitch] = useTransition();
+
+  const active = tenant?.status === "active";
+  const overviewHref = tenant && !active ? "/onboarding" : "/overview";
   const overviewOn = isActive(pathname, "/onboarding") || isActive(pathname, "/overview");
   const close = () => setOpen(false);
+
+  function pick(next: "live" | "sandbox") {
+    if (next === env || switching) return;
+    startSwitch(() => switchEnvironment(next));
+  }
 
   return (
     <nav className={`side${open ? " open" : ""}`} aria-label="Main">
@@ -71,34 +90,32 @@ export function Sidebar() {
         <Link href={overviewHref} onClick={close} aria-label="2settle home">
           <Logo height={40} priority />
         </Link>
-        <button
-          className="mtoggle"
-          type="button"
-          aria-label="Toggle menu"
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
-        >
+        <button className="mtoggle" type="button" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
         </button>
       </div>
 
-      <button className="ws" type="button">
-        <span style={{ display: "flex", flexDirection: "column" }}>
-          <span style={{ fontWeight: 500 }}>Acme Finance</span>
-          <span className="hint">{pending ? "Pending verification" : "Active"}</span>
+      <div className="ws">
+        <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+          <span style={{ fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tenant ? tenant.name : "Loading…"}</span>
+          <span className="hint">{tenant ? (STATUS_LABEL[tenant.status] ?? tenant.status) : " "}</span>
         </span>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
+      </div>
 
-      <div className="env" role="group" aria-label="Environment">
-        <button type="button" className={env === "live" ? "on" : ""} aria-pressed={env === "live"} onClick={() => setEnv("live")}>
+      <div className="env" role="group" aria-label="Environment" aria-busy={switching}>
+        <button type="button" className={env === "live" ? "on" : ""} aria-pressed={env === "live"} onClick={() => pick("live")}>
           Live
         </button>
-        <button type="button" className={env === "sandbox" ? "on" : ""} aria-pressed={env === "sandbox"} onClick={() => setEnv("sandbox")}>
+        <button
+          type="button"
+          className={env === "sandbox" ? "on" : ""}
+          aria-pressed={env === "sandbox"}
+          onClick={() => pick("sandbox")}
+          disabled={!sandboxAvailable}
+          title={sandboxAvailable ? undefined : "Sandbox is not available yet"}
+        >
           Sandbox
         </button>
       </div>
@@ -125,9 +142,10 @@ export function Sidebar() {
       </div>
 
       <div className="foot">
-        <span className="hint">Demo data</span>
         <ThemeToggle />
-        <Link className="btn" href="/sign-in">Sign out</Link>
+        <form action={signOut}>
+          <button className="btn" type="submit" style={{ width: "100%" }}>Sign out</button>
+        </form>
       </div>
     </nav>
   );

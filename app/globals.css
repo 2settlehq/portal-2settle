@@ -227,6 +227,14 @@ textarea.input { min-height: 88px; padding: 10px 12px; resize: vertical; }
 .foot .hint { padding: 0 10px; }
 .mtoggle { display: none; }
 
+/* Loading placeholders. */
+.skel { background: var(--panel); animation: skel 1.4s ease-in-out infinite; }
+.skel-line { display: block; height: 14px; border-radius: 6px; background: var(--raise); animation: skel 1.4s ease-in-out infinite; }
+@keyframes skel { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .skel, .skel-line { animation: none; } }
+
+.banner p, p.banner { margin: 0; }
+
 /* Theme toggle shows the icon for the theme you would switch to. */
 .theme-ic-light { display: none; }
 :root[data-theme="light"] .theme-ic-dark { display: none; }
