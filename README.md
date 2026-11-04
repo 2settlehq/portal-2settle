@@ -34,13 +34,27 @@ The engine also needs an email provider (`NOTIFICATION_EMAIL_*`), or no sign-in 
 
 Sessions last 12 hours, the engine's `PortalSessionTTL`.
 
+### Admin
+
+2settle staff sign in at `/admin/sign-in` with the engine's admin email and password (`POST /admin/login`). The admin token goes in its own httpOnly, `sameSite=strict` cookie (`2s_admin_token_live` / `2s_admin_token_sandbox`), separate from tenant sessions. `proxy.ts` sends anyone without one back to the admin sign-in. Admin accounts are created on the engine with `cmd/adminctl`.
+
+## KYB verification
+
+With `YOUVERIFY_ENABLED=true` on the engine, each submission is checked against Youverify: the CAC registration number (company must exist and be active), the business TIN (must exist and belong to the same RC number), and the director's BVN (must exist, and the name on record is compared with the director given).
+
+Youverify never decides on its own. Every submission goes to `/admin/verification` with the findings attached, labelled **passed**, **needs a closer look** (for example a name mismatch), or **failed: verify manually**. Failed covers a record not found, an inactive company, a TIN for another company, and Youverify being unreachable or erroring. An admin approves, which activates the business, or rejects with a note. Approving a case whose checks failed, or that was never checked, needs a note saying how the admin verified it by hand. The business only ever sees "under review", "approved" or a generic "could not verify", never the lookup result.
+
+Without Youverify, every submission goes to the admin queue unchecked, and the queue says so. In `SANDBOX_MODE`, submissions are auto-approved and no vendor is called. The engine stores only the BVN's last four digits. It allows one open case per business and three submissions in 24 hours.
+
 ## Screens and engine routes
 
 | Route | Engine calls |
 | --- | --- |
 | `/sign-in`, `/verify` | `POST /portal/login`, `POST /portal/register`, `GET /portal/verify` |
 | `/onboarding` | `GET /portal/me` (redirects to `/overview` once active) |
-| `/verification` | `POST /portal/kyb` with the NGN jurisdiction fields |
+| `/verification` | `GET /portal/kyb`, `POST /portal/kyb` with the NGN jurisdiction fields |
+| `/admin/sign-in` | `POST /admin/login` |
+| `/admin/verification` | `GET /admin/compliance/holds?case_type=kyb`, `GET /admin/tenants/{id}`, `POST /admin/compliance/holds/{id}/resolve` |
 | `/overview` | `GET /portal/sessions`, `/portal/settlements`, `/portal/notifications`, `/portal/balance` |
 | `/payments`, `/payments/[id]` | `GET /portal/sessions`, `GET /portal/sessions/{id}`, `GET /portal/settlements` |
 | `/settlements` | `GET /portal/settlements` |
@@ -54,5 +68,4 @@ Sessions last 12 hours, the engine's `PortalSessionTTL`.
 - **Payment history:** sessions carry only their current status and `created_at`, so the payment timeline shows progress without per-step times.
 - **Overview stats:** there is no stats endpoint. Totals are computed from the full session and settlement lists, bucketed by `created_at` in Africa/Lagos time.
 - **Paging:** `/portal/sessions` and `/portal/settlements` return everything, so lists are filtered and paged in the browser.
-- **KYB status:** there is no way to read a submitted KYB case back. After a reload, a pending tenant sees the form again.
 - **Fees:** the engine has no fee setting, so a fee shows only where a settlement's payable amount is below its fiat value.

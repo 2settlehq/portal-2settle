@@ -110,10 +110,32 @@ export type Corridor = {
   disabled_by_admin: boolean;
 };
 
-/** compliance.Case has no json tags, so its keys are Go field names. */
-export type KybCase = {
+export type KybStatus = "approved" | "rejected" | "hold";
+
+/**
+ * All a tenant sees of its KYB case (POST/GET /portal/kyb). The engine
+ * deliberately leaves out the findings and the submitted data.
+ */
+export type KybCase = { id: string; status: KybStatus };
+
+// Admin (/admin/*) --------------------------------------------------------
+
+/**
+ * A held KYB case from GET /admin/compliance/holds. compliance.Case has no
+ * json tags, so its keys are Go field names and times are RFC 3339.
+ * SubmittedData has the director BVN masked to its last four digits.
+ */
+export type AdminKybCase = {
   ID: string;
-  Status: "approved" | "rejected" | "hold";
+  CaseType: "kyb";
+  ReferenceID: string;
+  Status: KybStatus;
+  ProviderName: string | null;
   DecisionReason: string | null;
+  SubmittedData: Record<string, unknown> | null;
+  CreatedAt: string;
   DeclaredCurrencies: string[] | null;
 };
+
+/** GET /admin/tenants/{id}. */
+export type AdminTenant = { id: string; name: string; status: TenantStatus; created_at: string };

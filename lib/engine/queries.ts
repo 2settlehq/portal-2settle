@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
-import { engine } from "./client";
-import type { ApiKey, Balance, Corridor, Delivery, Me, PaymentSession, Settlement } from "./types";
+import { EngineError, engine } from "./client";
+import type { ApiKey, Balance, Corridor, Delivery, KybCase, Me, PaymentSession, Settlement } from "./types";
 
 // Each read is deduplicated per request with React cache(), so the sidebar
 // and a page can both ask for the tenant without a second round trip.
@@ -24,3 +24,13 @@ export const listDeliveries = cache(() => engine<Delivery[]>("/portal/notificati
 export const listApiKeys = cache(() => engine<ApiKey[]>("/portal/api-keys"));
 
 export const listCorridors = cache(() => engine<Corridor[]>("/portal/corridors"));
+
+/** The tenant's latest KYB case, or null before the first submission. */
+export const getLatestKyb = cache(async (): Promise<KybCase | null> => {
+  try {
+    return await engine<KybCase>("/portal/kyb");
+  } catch (err) {
+    if (err instanceof EngineError && err.status === 404) return null;
+    throw err;
+  }
+});

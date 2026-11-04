@@ -2,7 +2,15 @@ import "server-only";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { type Env, parseEnv } from "./config";
-import { ENV_COOKIE, LOGIN_ENV_COOKIE, SESSION_MAX_AGE, tokenCookie } from "./cookies";
+import {
+  ADMIN_ENV_COOKIE,
+  ADMIN_SESSION_MAX_AGE,
+  ENV_COOKIE,
+  LOGIN_ENV_COOKIE,
+  SESSION_MAX_AGE,
+  adminTokenCookie,
+  tokenCookie,
+} from "./cookies";
 
 const secure = process.env.NODE_ENV === "production";
 
@@ -56,6 +64,29 @@ export async function rememberLoginEnv(env: Env) {
 export async function loginEnv(): Promise<Env | null> {
   const v = (await cookies()).get(LOGIN_ENV_COOKIE)?.value;
   return v ? parseEnv(v) : null;
+}
+
+// Admin sessions ------------------------------------------------------------
+
+export async function currentAdminEnv(): Promise<Env> {
+  return parseEnv((await cookies()).get(ADMIN_ENV_COOKIE)?.value);
+}
+
+export async function adminToken(env: Env): Promise<string | null> {
+  return (await cookies()).get(adminTokenCookie(env))?.value ?? null;
+}
+
+/** Call only from Server Actions or Route Handlers. */
+export async function startAdminSession(env: Env, token: string) {
+  const jar = await cookies();
+  // sameSite strict: admin actions approve businesses, so no cross-site
+  // navigation should ever carry this cookie.
+  jar.set(adminTokenCookie(env), token, { httpOnly: true, secure, sameSite: "strict", path: "/", maxAge: ADMIN_SESSION_MAX_AGE });
+  jar.set(ADMIN_ENV_COOKIE, env, { httpOnly: true, secure, sameSite: "strict", path: "/", maxAge: ADMIN_SESSION_MAX_AGE });
+}
+
+export async function endAdminSession(env: Env) {
+  (await cookies()).delete(adminTokenCookie(env));
 }
 
 /**

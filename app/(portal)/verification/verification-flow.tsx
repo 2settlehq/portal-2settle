@@ -6,10 +6,19 @@ import { type KybState, submitKyb } from "@/lib/actions/kyb";
 
 const IDLE: KybState = { status: "idle" };
 
-export function VerificationFlow() {
+const FROM_SERVER = {
+  hold: { status: "hold" },
+  rejected: { status: "rejected" },
+} satisfies Record<string, KybState>;
+
+/** `latest` is the tenant's last submission, read on the server. */
+export function VerificationFlow({ latest }: { latest: "hold" | "rejected" | null }) {
   const [state, action, pending] = useActionState(submitKyb, IDLE);
   const [editing, setEditing] = useState<KybState | null>(null);
-  const result = state !== editing && (state.status === "hold" || state.status === "rejected" || state.status === "approved") ? state : null;
+  // Before this visit's first submit, show where the last one stands.
+  const shown: KybState = state.status === "idle" && latest ? FROM_SERVER[latest] : state;
+  const result = shown !== editing && (shown.status === "hold" || shown.status === "rejected" || shown.status === "approved") ? shown : null;
+  const resubmitting = editing?.status === "rejected";
 
   if (result) {
     const approved = result.status === "approved";
@@ -39,8 +48,8 @@ export function VerificationFlow() {
                 {approved
                   ? "Approved straight away."
                   : rejected
-                    ? (result.reason ?? "We could not approve these details. Check them and submit again, or contact support.")
-                    : "Your status updates here when the review finishes."}
+                    ? "We could not verify these details against official records. Check your CAC number, TIN and director details, then submit again, or contact support."
+                    : "We check your CAC registration, TIN and director BVN against official records, then a 2settle reviewer confirms. Your status updates here when the review finishes."}
               </p>
             </div>
           </div>
@@ -58,9 +67,10 @@ export function VerificationFlow() {
           ) : (
             <Link className="btn pri" href="/onboarding">Back to setup</Link>
           )}
-          {!approved && (
-            <button className="btn" type="button" onClick={() => setEditing(state)}>
-              {rejected ? "Fix and resubmit" : "Back to form"}
+          {/* A held case can't be resubmitted; the engine refuses a second one. */}
+          {rejected && (
+            <button className="btn" type="button" onClick={() => setEditing(result)}>
+              Fix and resubmit
             </button>
           )}
         </div>
@@ -138,6 +148,9 @@ export function VerificationFlow() {
             </div>
           </section>
 
+          {resubmitting && state.status !== "error" && (
+            <p className="banner warn" role="status">Your last submission could not be verified. Check each detail matches your CAC and tax records.</p>
+          )}
           {state.status === "error" && <p className="banner bad" role="alert">{state.message}</p>}
 
           <div className="row">
@@ -154,7 +167,7 @@ export function VerificationFlow() {
           </div>
           <div className="step" style={{ border: 0, padding: 0 }}>
             <span className="tick">2</span>
-            <p className="sub">We screen them. Some submissions are approved at once, others go to manual review.</p>
+            <p className="sub">We check your CAC number, TIN and director BVN against official records. A 2settle reviewer then confirms.</p>
           </div>
           <div className="step" style={{ border: 0, padding: 0 }}>
             <span className="tick">3</span>

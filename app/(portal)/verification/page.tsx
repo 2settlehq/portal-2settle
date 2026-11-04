@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CardSkeleton } from "@/components/skeleton";
-import { getMe } from "@/lib/engine/queries";
+import { getLatestKyb, getMe } from "@/lib/engine/queries";
 import { VerificationFlow } from "./verification-flow";
 
 export const metadata: Metadata = { title: "Verification" };
@@ -45,5 +45,7 @@ async function Verification() {
     );
   }
 
-  return <VerificationFlow />;
+  const latest = await getLatestKyb();
+  const status = latest?.status === "hold" || latest?.status === "rejected" ? latest.status : null;
+  return <VerificationFlow latest={status} />;
 }

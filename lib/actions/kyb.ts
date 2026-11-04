@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { engine, errorMessage } from "@/lib/engine/client";
+import { EngineError, engine, errorMessage } from "@/lib/engine/client";
 import type { KybCase } from "@/lib/engine/types";
 
 export type KybState =
@@ -9,12 +9,12 @@ export type KybState =
   | { status: "error"; message: string }
   | { status: "approved" }
   | { status: "hold" }
-  | { status: "rejected"; reason: string | null };
+  | { status: "rejected" };
 
 /**
  * Field keys the engine's NGN jurisdiction requires
- * (payment-engine-v2/docs/KYB_JURISDICTION_REQUIREMENTS.md). The engine
- * only checks that each is a non-empty top-level string.
+ * (payment-engine-v2/docs/KYB_JURISDICTION_REQUIREMENTS.md). Youverify
+ * checks cac_registration_number, tin and director_bvn/director_name.
  */
 const NGN_FIELDS = [
   "cac_registration_number",
@@ -45,14 +45,19 @@ export async function submitKyb(_prev: KybState, form: FormData): Promise<KybSta
       body: { submitted_data: submitted, declared_currencies: currencies },
     });
   } catch (err) {
+    // Already in the review queue: show that rather than an error.
+    if (err instanceof EngineError && err.status === 409) return { status: "hold" };
+    if (err instanceof EngineError && err.status === 429) {
+      console.error(`[engine] submit kyb: 429 ${err.message}`);
+      return { status: "error", message: "You've reached today's limit for verification attempts. Try again tomorrow or contact support." };
+    }
     return { status: "error", message: errorMessage(err, "submit kyb", "Your details could not be submitted. Check every field and try again.") };
   }
 
-  if (result.Status === "approved") {
+  if (result.status === "approved") {
     // The tenant is now active: re-render the sidebar and this page.
     refresh();
     return { status: "approved" };
   }
-  if (result.Status === "rejected") return { status: "rejected", reason: result.DecisionReason };
-  return { status: "hold" };
+  return { status: result.status };
 }

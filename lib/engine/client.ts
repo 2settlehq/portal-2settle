@@ -1,7 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { type Env, engineBaseUrl } from "./config";
-import { currentEnv, sessionToken } from "./session";
+import { adminToken, currentAdminEnv, currentEnv, sessionToken } from "./session";
 
 export class EngineError extends Error {
   constructor(
@@ -74,6 +74,22 @@ export async function engine<T>(path: string, opts: RequestOptions = {}): Promis
     return (await send(env, path, token, opts)) as T;
   } catch (err) {
     if (err instanceof EngineError && err.status === 401) redirect(`/sign-in?env=${env}&expired=1`);
+    throw err;
+  }
+}
+
+/**
+ * Admin routes (/admin/*), with the signed-in 2settle admin's session.
+ * A missing or rejected admin session sends them to the admin sign-in.
+ */
+export async function engineAdmin<T>(path: string, opts: Omit<RequestOptions, "env"> = {}): Promise<T> {
+  const env = await currentAdminEnv();
+  const token = await adminToken(env);
+  if (!token) redirect("/admin/sign-in");
+  try {
+    return (await send(env, "/admin" + path, token, opts)) as T;
+  } catch (err) {
+    if (err instanceof EngineError && err.status === 401) redirect("/admin/sign-in?expired=1");
     throw err;
   }
 }
