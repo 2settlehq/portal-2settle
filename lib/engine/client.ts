@@ -78,13 +78,27 @@ export async function engine<T>(path: string, opts: RequestOptions = {}): Promis
   }
 }
 
-/** Turns an engine failure into a short message for a form. */
-export function errorMessage(err: unknown): string {
-  if (err instanceof EngineError) {
-    if (err.status === 429) return "Too many attempts. Wait a minute and try again.";
-    // Engine errors are Go-style ("tenant: invalid or expired magic link").
-    const msg = err.message.replace(/^(?:[a-z_]+: )+/, "");
-    return msg.charAt(0).toUpperCase() + msg.slice(1);
-  }
-  throw err;
+export const GENERIC_ERROR = "Something went wrong. Try again in a moment.";
+
+/**
+ * Turns an engine failure into a fixed, user-safe message for a form.
+ *
+ * The engine's own error text never reaches the browser: it describes
+ * internals (validation rules, allowlists, which records exist) that would
+ * help someone probe the API. It is logged on the server instead, under
+ * `context`, so it can still be debugged.
+ *
+ * `fallback` replaces the generic message for client errors (4xx) where
+ * the caller can say something more useful without echoing the engine.
+ * Anything that isn't an EngineError (including Next's redirect) is
+ * rethrown untouched.
+ */
+export function errorMessage(err: unknown, context: string, fallback: string = GENERIC_ERROR): string {
+  if (!(err instanceof EngineError)) throw err;
+
+  console.error(`[engine] ${context}: ${err.status} ${err.message}`);
+
+  if (err.status === 429) return "Too many attempts. Wait a minute and try again.";
+  if (err.status >= 500) return "2settle is not responding right now. Try again in a moment.";
+  return fallback;
 }

@@ -16,12 +16,13 @@ pnpm dev
 | --- | --- | --- | --- |
 | `ENGINE_URL` | No | `https://api.2settle.io/v2` | Live engine base URL, including `/v2`. Local engine: `http://localhost:3700/v2` |
 | `ENGINE_SANDBOX_URL` | No | unset | Sandbox engine base URL. Unset hides sandbox: the Live/Sandbox switch is disabled |
+| `PORTAL_URL` | In production | from the request | This dashboard's origin, sent to the engine as `portal_url` so sign-in links point here. Must be on the engine's `PORTAL_ALLOWED_ORIGINS` |
 
 Both are read on the server only. Set them at build time as well as at run time, because the sign-in page is prerendered and bakes in whether sandbox is available.
 
 ### Engine-side settings
 
-The engine sends magic links to `{PORTAL_BASE_URL}/v2/portal/verify?token=…`. Set the engine's `PORTAL_BASE_URL` to this dashboard's origin (for example `http://localhost:3000` locally, `https://portal.2settle.io` in production). The dashboard has a route at that path that forwards to `/verify`. The token is only spent when the person presses **Continue**, so mail scanners that open links don't use it up.
+On sign-in and register the dashboard sends its own address as `portal_url`, and the engine emails `{portal_url}/verify?token=…`. The engine only accepts origins listed in its `PORTAL_ALLOWED_ORIGINS`, so add this dashboard's origin there (for example `http://localhost:3000` locally, `https://portal.2settle.io` in production). The token is only spent when the person presses **Continue**, so mail scanners that open links don't use it up.
 
 The engine also needs an email provider (`NOTIFICATION_EMAIL_*`), or no sign-in link is sent.
 

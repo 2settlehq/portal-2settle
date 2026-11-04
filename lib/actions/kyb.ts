@@ -45,7 +45,7 @@ export async function submitKyb(_prev: KybState, form: FormData): Promise<KybSta
       body: { submitted_data: submitted, declared_currencies: currencies },
     });
   } catch (err) {
-    return { status: "error", message: errorMessage(err) };
+    return { status: "error", message: errorMessage(err, "submit kyb", "Your details could not be submitted. Check every field and try again.") };
   }
 
   if (result.Status === "approved") {

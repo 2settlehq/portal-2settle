@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { EngineError, engine, enginePublic, errorMessage } from "@/lib/engine/client";
-import { type Env, isEnvConfigured, parseEnv } from "@/lib/engine/config";
+import { type Env, isEnvConfigured, parseEnv, portalUrl } from "@/lib/engine/config";
 import { currentEnv, endSession, loginEnv, rememberLoginEnv, sessionToken, setEnvCookie, startSession } from "@/lib/engine/session";
 import type { Me } from "@/lib/engine/types";
 
@@ -17,6 +17,17 @@ function envFrom(form: FormData): Env | null {
   return isEnvConfigured(env) ? env : null;
 }
 
+// A 400 here means the engine rejected our own request (usually portal_url
+// not on PORTAL_ALLOWED_ORIGINS), not the person's input, so it gets the
+// generic message. The engine's reason is in the server log.
+const LINK_FAILED = "We couldn't send a sign-in link. Try again in a moment.";
+
+/** Asks the engine to email a magic link to `{portal_url}/verify?token=…`. */
+function sendLoginLink(env: Env, email: string, portal_url: string) {
+  // The engine answers the same way whether or not the email is registered.
+  return enginePublic(env, "/portal/login", { method: "POST", body: { email, portal_url } });
+}
+
 export async function requestLink(_prev: AuthFormState, form: FormData): Promise<AuthFormState> {
   const email = field(form, "email");
   const env = envFrom(form);
@@ -24,10 +35,9 @@ export async function requestLink(_prev: AuthFormState, form: FormData): Promise
   if (!email) return { status: "error", message: "Enter your work email." };
 
   try {
-    // The engine answers the same way whether or not the email is registered.
-    await enginePublic(env, "/portal/login", { method: "POST", body: { email } });
+    await sendLoginLink(env, email, await portalUrl());
   } catch (err) {
-    return { status: "error", message: errorMessage(err) };
+    return { status: "error", message: errorMessage(err, `login (${env})`, LINK_FAILED) };
   }
   await rememberLoginEnv(env);
   return { status: "sent", email };
@@ -40,13 +50,21 @@ export async function register(_prev: AuthFormState, form: FormData): Promise<Au
   if (!env) return { status: "error", message: "Sandbox is not available yet." };
   if (!name || !email) return { status: "error", message: "Enter your business name and work email." };
 
+  const portal_url = await portalUrl();
   try {
-    await enginePublic(env, "/portal/register", { method: "POST", body: { name, email } });
+    await enginePublic(env, "/portal/register", { method: "POST", body: { name, email, portal_url } });
   } catch (err) {
-    if (err instanceof EngineError && err.status === 409) {
-      return { status: "error", message: "That email already has an account. Sign in instead." };
+    if (!(err instanceof EngineError) || err.status !== 409) {
+      return { status: "error", message: errorMessage(err, `register (${env})`, LINK_FAILED) };
     }
-    return { status: "error", message: errorMessage(err) };
+    // Already registered. Saying so would let anyone check which emails
+    // have accounts, so send the owner a sign-in link and answer exactly as
+    // for a new account.
+    try {
+      await sendLoginLink(env, email, portal_url);
+    } catch (loginErr) {
+      return { status: "error", message: errorMessage(loginErr, `register→login (${env})`, LINK_FAILED) };
+    }
   }
   await rememberLoginEnv(env);
   return { status: "sent", email };
@@ -74,7 +92,7 @@ export async function redeemLink(_prev: VerifyState, form: FormData): Promise<Ve
       sessionTokenValue = res.token;
     } catch (err) {
       if (err instanceof EngineError && (err.status === 401 || err.status === 400)) continue;
-      return { status: "error", message: errorMessage(err) };
+      return { status: "error", message: errorMessage(err, `verify (${env})`, "We couldn't sign you in. Request a new link.") };
     }
 
     await startSession(env, sessionTokenValue);
