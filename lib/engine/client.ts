@@ -14,7 +14,7 @@ export class EngineError extends Error {
 }
 
 type RequestOptions = {
-  method?: "GET" | "POST" | "PUT";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   /** Defaults to the environment selected in the portal. */
   env?: Env;

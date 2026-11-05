@@ -137,5 +137,29 @@ export type AdminKybCase = {
   DeclaredCurrencies: string[] | null;
 };
 
+export type ProviderType = "collection" | "settlement" | "compliance";
+
+/** GET /admin/providers: the names a corridor may bind, by type. */
+export type AdminProviders = Record<ProviderType, { name: string; enabled: boolean }[]>;
+
+/** GET /admin/corridors (paginated) and /admin/corridors/{id}. */
+export type AdminCorridor = {
+  id: string;
+  crypto_asset: string;
+  crypto_network: string;
+  fiat_currency: string;
+  active: boolean;
+  min_amount_fiat?: string;
+  max_amount_fiat?: string;
+  travel_rule_threshold_fiat?: string;
+  travel_rule_window_seconds: number;
+  compliance_hold_timeout_seconds: number;
+  required_destination_fields?: string[];
+  /** Active bindings only, by type then priority. Absent from engines built before this field existed. */
+  providers?: { id: string; type: ProviderType; name: string; priority: number; active: boolean }[];
+};
+
+export type Paginated<T> = { items: T[]; limit: number; offset: number; total: number };
+
 /** GET /admin/tenants/{id}. */
 export type AdminTenant = { id: string; name: string; status: TenantStatus; created_at: string };

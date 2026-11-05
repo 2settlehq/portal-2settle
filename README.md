@@ -54,6 +54,9 @@ Without Youverify, every submission goes to the admin queue unchecked, and the q
 | `/onboarding` | `GET /portal/me` (redirects to `/overview` once active) |
 | `/verification` | `GET /portal/kyb`, `POST /portal/kyb` with the NGN jurisdiction fields |
 | `/admin/sign-in` | `POST /admin/login` |
+| `/admin/corridors` | `GET /admin/corridors` (with each corridor's providers), `PATCH /admin/corridors/{id}` to switch on/off |
+| `/admin/corridors/new` | `GET /admin/providers`, `POST /admin/corridors` |
+| `/admin/corridors/[id]` | `GET /admin/corridors/{id}`, `GET /admin/providers`, `PATCH /admin/corridors/{id}`, `PUT /admin/corridors/{id}/providers`, `DELETE /admin/corridors/{id}` (only if it has never carried a payment) |
 | `/admin/verification` | `GET /admin/compliance/holds?case_type=kyb`, `GET /admin/tenants/{id}`, `POST /admin/compliance/holds/{id}/resolve` |
 | `/overview` | `GET /portal/sessions`, `/portal/settlements`, `/portal/notifications`, `/portal/balance` |
 | `/payments`, `/payments/[id]` | `GET /portal/sessions`, `GET /portal/sessions/{id}`, `GET /portal/settlements` |
