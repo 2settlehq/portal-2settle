@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CardSkeleton } from "@/components/skeleton";
 import { EngineError, engineAdmin } from "@/lib/engine/client";
-import type { AdminProviders } from "@/lib/engine/types";
+import type { AdminProviders, CryptoCatalog, PayoutCurrency } from "@/lib/engine/types";
 import { CorridorForm } from "../corridor-form";
 
 export const metadata: Metadata = { title: "New corridor", robots: { index: false } };
@@ -43,5 +43,22 @@ async function Form() {
       </section>
     );
   }
-  return <CorridorForm providers={providers} />;
+  // If the catalog can't be loaded (an engine older than it answers 404),
+  // the form explains why and can't be submitted; nothing in the route is typed.
+  let catalog: CryptoCatalog | undefined;
+  try {
+    catalog = await engineAdmin<CryptoCatalog>("/crypto");
+  } catch (err) {
+    if (!(err instanceof EngineError)) throw err;
+    console.error(`[engine] crypto catalog for corridor form: ${err.status} ${err.message}`);
+  }
+
+  let currencies: PayoutCurrency[] | undefined;
+  try {
+    currencies = (await engineAdmin<PayoutCurrency[] | null>("/payout-currencies")) ?? [];
+  } catch (err) {
+    if (!(err instanceof EngineError)) throw err;
+    console.error(`[engine] payout currencies for corridor form: ${err.status} ${err.message}`);
+  }
+  return <CorridorForm providers={providers} catalog={catalog} currencies={currencies} />;
 }

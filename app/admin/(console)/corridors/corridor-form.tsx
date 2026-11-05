@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { type FormEvent, useActionState, useState, useTransition } from "react";
 import { type CorridorFormState, createCorridor, updateCorridor } from "@/lib/actions/admin-corridors";
-import type { AdminCorridor, AdminProviders, ProviderType } from "@/lib/engine/types";
+import type { AdminCorridor, AdminProviders, CryptoCatalog, PayoutCurrency, ProviderType } from "@/lib/engine/types";
+import { RouteFields } from "./route-fields";
 
 const IDLE: CorridorFormState = { status: "idle" };
 
@@ -16,14 +17,27 @@ const PROVIDER_SECTIONS: { type: ProviderType; title: string; help: string }[] =
 const hours = (seconds?: number) => (seconds ? String(Math.round((seconds / 3600) * 100) / 100) : "24");
 
 /**
- * Create a corridor, or edit one when `corridor` is given. When editing,
- * asset, network and currency are read-only: the engine never changes them.
+ * Create a corridor, or edit one when `corridor` is given. Asset, network
+ * and payout currency are always dropdowns fed by the engine (RouteFields);
+ * nothing in the route is typed. If those lists can't be loaded, creating
+ * is blocked and editing locks the route.
  */
-export function CorridorForm({ providers, corridor }: { providers: AdminProviders; corridor?: AdminCorridor }) {
+export function CorridorForm({
+  providers,
+  corridor,
+  catalog,
+  currencies,
+}: {
+  providers: AdminProviders;
+  corridor?: AdminCorridor;
+  catalog?: CryptoCatalog;
+  currencies?: PayoutCurrency[];
+}) {
   const editing = corridor !== undefined;
   const [state, action] = useActionState(editing ? updateCorridor.bind(null, corridor.id) : createCorridor, IDLE);
   const [pending, start] = useTransition();
-  const [fiat, setFiat] = useState(corridor?.fiat_currency ?? "NGN");
+  const [fiat, setFiat] = useState(corridor?.fiat_currency ?? (currencies?.some((c) => c.code === "NGN") ? "NGN" : (currencies?.length === 1 ? currencies[0].code : "")));
+  const routeReady = editing || (catalog !== undefined && currencies !== undefined && currencies.length > 0);
   const [dirty, setDirty] = useState(false);
 
   const current = new Map((corridor?.providers ?? []).map((p) => [`${p.type}:${p.name}`, p.priority]));
@@ -65,36 +79,7 @@ export function CorridorForm({ providers, corridor }: { providers: AdminProvider
     <form className="stack" style={{ gap: 16 }} onSubmit={onSubmit} onChange={() => setDirty(true)} noValidate>
       <section className="card stack">
         <h2>Route</h2>
-        {editing && <p className="hint" style={{ marginTop: 0 }}>Fixed once created. To change these, create a new corridor and switch this one off.</p>}
-        <div className="grid2">
-          <label className="field">
-            Crypto asset
-            <input className="input mono" name="crypto_asset" placeholder="USDT" defaultValue={corridor?.crypto_asset} readOnly={editing} autoCapitalize="characters" required aria-invalid={invalid("crypto_asset")} />
-          </label>
-          <label className="field">
-            Network
-            <input className="input mono" name="crypto_network" placeholder="TRC20" defaultValue={corridor?.crypto_network} readOnly={editing} autoCapitalize="characters" required aria-invalid={invalid("crypto_network")} />
-            {!editing && <span className="hint">Must match the network code the collection provider uses.</span>}
-          </label>
-        </div>
-        <label className="field">
-          Payout currency
-          <input
-            className="input mono"
-            name="fiat_currency"
-            value={fiat}
-            onChange={(e) => setFiat(e.target.value.toUpperCase())}
-            readOnly={editing}
-            maxLength={3}
-            required
-            aria-invalid={invalid("fiat_currency")}
-          />
-          {!editing && fiat.length === 3 && fiat !== "NGN" && (
-            <span className="hint" style={{ color: "var(--warn)" }}>
-              KYB requirements and the Youverify checks only cover NGN today. Businesses verifying for {fiat} won&apos;t be asked for any documents until requirements are set up for it.
-            </span>
-          )}
-        </label>
+        <RouteFields catalog={catalog} currencies={currencies} corridor={corridor} invalid={invalid} onFiatChange={setFiat} />
       </section>
 
       <section className="card stack">
@@ -202,7 +187,7 @@ export function CorridorForm({ providers, corridor }: { providers: AdminProvider
       {state.status === "saved" && !dirty && <p className="banner ok" role="status">Changes saved.</p>}
 
       <div className="row">
-        <button className="btn pri" type="submit" disabled={pending}>
+        <button className="btn pri" type="submit" disabled={pending || !routeReady}>
           {pending ? "Saving…" : editing ? "Save changes" : "Create corridor"}
         </button>
         <Link className="btn" href="/admin/corridors">{editing ? "Back to corridors" : "Cancel"}</Link>

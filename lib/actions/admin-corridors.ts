@@ -27,7 +27,7 @@ type CorridorInput = {
 type Parsed = { ok: true; input: CorridorInput } | { ok: false; state: CorridorFormState };
 
 const PROVIDER_TYPES: ProviderType[] = ["collection", "settlement", "compliance"];
-const CODE = /^[A-Z0-9]{2,20}$/;
+const CODE = /^[A-Z0-9_]{2,20}$/; // same rule as the engine's crypto catalog
 const DECIMAL = /^\d+(\.\d+)?$/;
 const FIELD_NAME = /^[a-z][a-z0-9_]*$/;
 const DEFAULT_WINDOW_SECONDS = 24 * 60 * 60; // the engine's default
@@ -184,11 +184,18 @@ export async function updateCorridor(id: string, _prev: CorridorFormState, form:
     return { status: "error", message: errorMessage(err, "load corridor", "The corridor could not be loaded. Refresh and try again.") };
   }
 
+  // Asset and network are only sent when they changed: the engine refuses
+  // either once the corridor has carried a payment, or a move onto a pair
+  // another corridor already has.
+  const assetChanged = input.crypto_asset !== current.crypto_asset.toUpperCase();
+  const networkChanged = assetChanged || input.crypto_network !== current.crypto_network.toUpperCase();
   try {
     // Explicit nulls clear a limit; the engine accepts them on PATCH.
     await engineAdmin(`/corridors/${encodeURIComponent(id)}`, {
       method: "PATCH",
       body: {
+        ...(assetChanged ? { crypto_asset: input.crypto_asset } : {}),
+        ...(networkChanged ? { crypto_network: input.crypto_network } : {}),
         active: input.active,
         min_amount_fiat: input.min_amount_fiat,
         max_amount_fiat: input.max_amount_fiat,
@@ -199,6 +206,24 @@ export async function updateCorridor(id: string, _prev: CorridorFormState, form:
       },
     });
   } catch (err) {
+    if (networkChanged && err instanceof EngineError && err.status === 409) {
+      console.error(`[engine] update corridor network: 409 ${err.message}`);
+      return {
+        status: "error",
+        field: "crypto_network",
+        message: current.has_payment_history
+          ? "Payments have used this corridor, so its asset and network can't change. Create a new corridor for them and switch this one off."
+          : `A corridor for ${input.crypto_asset} on ${input.crypto_network} to ${input.fiat_currency} already exists. Edit that one instead.`,
+      };
+    }
+    if (networkChanged && err instanceof EngineError && err.status === 400) {
+      console.error(`[engine] update corridor network: 400 ${err.message}`);
+      return {
+        status: "error",
+        field: "crypto_network",
+        message: `${input.crypto_asset} on ${input.crypto_network} isn't available any more. Pick another, or check it under Crypto.`,
+      };
+    }
     return { status: "error", message: errorMessage(err, "update corridor", "The settings could not be saved. Check the details and try again.") };
   }
 

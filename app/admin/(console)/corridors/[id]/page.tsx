@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CardSkeleton } from "@/components/skeleton";
 import { EngineError, engineAdmin } from "@/lib/engine/client";
-import type { AdminCorridor, AdminProviders } from "@/lib/engine/types";
+import type { AdminCorridor, AdminProviders, CryptoCatalog, PayoutCurrency } from "@/lib/engine/types";
 import { CorridorForm } from "../corridor-form";
 import { DeleteCorridor } from "./delete-corridor";
 
@@ -44,6 +44,24 @@ async function EditCorridor({ id }: { id: string }) {
     );
   }
 
+  // The network dropdown's options. Without the catalog the form still
+  // renders, with the network locked to its current value.
+  let catalog: CryptoCatalog | undefined;
+  try {
+    catalog = await engineAdmin<CryptoCatalog>("/crypto");
+  } catch (err) {
+    if (!(err instanceof EngineError)) throw err;
+    console.error(`[engine] crypto catalog for corridor ${id}: ${err.status} ${err.message}`);
+  }
+
+  let currencies: PayoutCurrency[] | undefined;
+  try {
+    currencies = (await engineAdmin<PayoutCurrency[] | null>("/payout-currencies")) ?? [];
+  } catch (err) {
+    if (!(err instanceof EngineError)) throw err;
+    console.error(`[engine] payout currencies for corridor ${id}: ${err.status} ${err.message}`);
+  }
+
   const name = `${corridor.crypto_asset} on ${corridor.crypto_network} to ${corridor.fiat_currency}`;
   return (
     <>
@@ -58,7 +76,7 @@ async function EditCorridor({ id }: { id: string }) {
         </div>
         <span className={`badge ${corridor.active ? "ok" : ""}`}>{corridor.active ? "On" : "Off"}</span>
       </div>
-      <CorridorForm providers={providers} corridor={corridor} />
+      <CorridorForm providers={providers} corridor={corridor} catalog={catalog} currencies={currencies} />
       <DeleteCorridor id={corridor.id} name={name} />
     </>
   );

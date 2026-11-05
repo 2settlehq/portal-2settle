@@ -23,6 +23,7 @@ const SECTIONS: { label: string; items: { href: string; label: string; icon: str
         label: "Corridors",
         icon: "M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18",
       },
+      { href: "/admin/crypto", label: "Crypto", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 8h4.5a2 2 0 0 1 0 4H9zM9 12h5a2 2 0 0 1 0 4H9zM9 8v8M11 6v2M11 16v2" },
     ],
   },
 ];

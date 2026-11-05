@@ -155,9 +155,25 @@ export type AdminCorridor = {
   travel_rule_window_seconds: number;
   compliance_hold_timeout_seconds: number;
   required_destination_fields?: string[];
+  /**
+   * GET /admin/corridors/{id} only. Once true the corridor can't be deleted
+   * or moved to another network.
+   */
+  has_payment_history?: boolean;
   /** Active bindings only, by type then priority. Absent from engines built before this field existed. */
   providers?: { id: string; type: ProviderType; name: string; priority: number; active: boolean }[];
 };
+
+/** Supported crypto catalog (GET /admin/crypto). Codes are uppercase and never change. */
+export type CryptoNetwork = { code: string; name: string; active: boolean; created_at: string; updated_at: string };
+export type CryptoAsset = { code: string; name: string; active: boolean; networks: string[]; created_at: string; updated_at: string };
+export type CryptoCatalog = { networks: CryptoNetwork[]; assets: CryptoAsset[] };
+
+/**
+ * GET /admin/payout-currencies: the currencies a corridor may pay out in,
+ * i.e. those with KYB requirements on the engine.
+ */
+export type PayoutCurrency = { code: string; jurisdiction: string; required_fields: string[] };
 
 export type Paginated<T> = { items: T[]; limit: number; offset: number; total: number };
 
