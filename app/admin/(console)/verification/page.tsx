@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { CardSkeleton } from "@/components/skeleton";
 import { EngineError, engineAdmin } from "@/lib/engine/client";
 import type { AdminKybCase, AdminTenant } from "@/lib/engine/types";
+import { isCacImage } from "@/lib/cac-certificate";
+import { CertificateImage } from "./certificate-image";
 import { ReviewActions } from "./review-actions";
 
 export const metadata: Metadata = { title: "KYB review", robots: { index: false } };
@@ -102,11 +104,20 @@ function CaseCard({ kase, tenant }: { kase: AdminKybCase; tenant: AdminTenant | 
         ))}
       </div>
 
+      <div className="stack" style={{ gap: 8 }}>
+        <span className="lab">CAC certificate</span>
+        {isCacImage(data.cac_certificate) ? (
+          <CertificateImage src={data.cac_certificate} businessName={tenant?.name ?? "this business"} />
+        ) : (
+          <p className="sub">Not uploaded. This business submitted before certificate uploads were required.</p>
+        )}
+      </div>
+
       <div className={`banner ${automated ? tone : "warn"}`} role="note" style={{ whiteSpace: "pre-wrap", display: "block" }}>
         {findings ?? "Youverify is not enabled on this engine, so nothing was checked. Verify CAC, TIN and BVN yourself before approving."}
       </div>
 
-      <ReviewActions caseId={kase.ID} businessName={tenant?.name ?? "this business"} checksFailed={automated ? tone === "bad" : true} />
+      <ReviewActions caseId={kase.ID} businessName={tenant?.name ?? "this business"} manual={!automated ? "not-run" : tone === "bad" ? "failed" : null} />
     </section>
   );
 }

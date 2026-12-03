@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { type KybState, submitKyb } from "@/lib/actions/kyb";
+import { CacUpload } from "./cac-upload";
 
 const IDLE: KybState = { status: "idle" };
 
@@ -48,7 +49,7 @@ export function VerificationFlow({ latest }: { latest: "hold" | "rejected" | nul
                 {approved
                   ? "Approved straight away."
                   : rejected
-                    ? "We could not verify these details against official records. Check your CAC number, TIN and director details, then submit again, or contact support."
+                    ? "We could not verify these details against official records. Check your CAC number and certificate, TIN and director details, then submit again, or contact support."
                     : "We check your CAC registration, TIN and director BVN against official records, then a 2settle reviewer confirms. Your status updates here when the review finishes."}
               </p>
             </div>
@@ -105,6 +106,7 @@ export function VerificationFlow({ latest }: { latest: "hold" | "rejected" | nul
                 <input className="input" name="tin" placeholder="12345678-0001" required />
               </label>
             </div>
+            <CacUpload />
             <label className="field">
               Proof of business address
               <input className="input" name="proof_of_business_address" placeholder="Reference to your utility bill or tenancy agreement" required />

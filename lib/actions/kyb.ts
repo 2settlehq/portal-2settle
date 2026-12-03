@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { EngineError, engine, errorMessage } from "@/lib/engine/client";
 import type { KybCase } from "@/lib/engine/types";
+import { isCacImage } from "@/lib/cac-certificate";
 
 export type KybState =
   | { status: "idle" }
@@ -37,6 +38,13 @@ export async function submitKyb(_prev: KybState, form: FormData): Promise<KybSta
     submitted[key] = value;
   }
   if (!/^\d{11}$/.test(submitted.director_bvn)) return { status: "error", message: "BVN must be 11 digits." };
+
+  // Not an engine requirement: the reviewer checks it by eye, so the portal
+  // insists on it. The browser has already downscaled it to a JPEG.
+  const certificate = form.get("cac_certificate");
+  if (!certificate) return { status: "error", message: "Upload a photo or scan of your CAC certificate." };
+  if (!isCacImage(certificate)) return { status: "error", message: "That CAC certificate image couldn't be used. Upload it again as a JPG or PNG." };
+  submitted.cac_certificate = certificate;
 
   let result: KybCase;
   try {

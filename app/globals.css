@@ -288,3 +288,17 @@ textarea.input { min-height: 88px; padding: 10px 12px; resize: vertical; }
   .tl > div .num { margin-left: auto; }
   .secret .mono { overflow-wrap: anywhere; min-width: 0; }
 }
+
+/* -------------------------------------------------------------- dialogs -- */
+.dialog {
+  width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto;
+  margin: auto; padding: 20px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--panel); color: var(--fg); font: 14px/1.5 var(--sans);
+}
+.dialog.wide { width: min(960px, calc(100vw - 32px)); }
+.dialog::backdrop { background: rgb(0 0 0 / 0.6); }
+.dialog h2 { font-size: 16px; line-height: 1.4; font-weight: 600; margin: 0; }
+
+/* Uploaded CAC certificate. */
+.doc-img { display: block; max-width: 100%; max-height: 360px; object-fit: contain; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.dialog .doc-img { max-height: calc(100vh - 200px); margin: 0 auto; }
